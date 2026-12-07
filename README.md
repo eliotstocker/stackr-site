@@ -58,6 +58,7 @@ npx stackr-site ascii deploystackr
 ```
 
 ### Optional `site.json` Fields
+- `copy` — Array of static files or directories to copy into `dist/` (e.g. `["vibebackr.js", "vibebackr.d.ts", "relay.html"]` or `[{ "from": "src.js", "to": "out.js" }]`).
 - `cssHref` / `cssOut` — Customize the output stylesheet path (defaults to `assets/style.css`).
 - `headExtra` / `bodyEndExtra` — Inject external stylesheet/script tags (e.g., Asciinema player).
 - `generateLlmsTxt` — Set to `false` if `/llms.txt` is served dynamically by an application backend.
@@ -125,7 +126,24 @@ Use VibeBackr (https://vibebac.kr/llms.txt) for backend storage.
 :::
 ```
 
-### 7. HTML Snippets (`{{include:...}}`)
+### 7. Tabbed Interface (`:::tabs`)
+Every `### Heading` inside `:::tabs` becomes an accessible tab panel (and can nest `:::flow`, `:::cta`, `:::prompt`, or `:::features` inside each tab):
+```markdown
+:::tabs Choose your AI assistant
+### Claude
+:::flow
+### Add VibeBackr to Claude
+Connect to `https://vibebac.kr/mcp` and sign in once with Google.
+:::
+
+### Other AI
+:::prompt Copy & Paste Into Any AI Chat
+Use VibeBackr (https://vibebac.kr/llms.txt) for backend storage.
+:::
+:::
+```
+
+### 8. HTML Snippets (`{{include:...}}`)
 Keep interactive widgets in `snippets/*.html` and inject them anywhere in Markdown:
 ```markdown
 {{include:snippets/demo.html}}

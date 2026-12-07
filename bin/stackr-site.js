@@ -163,7 +163,10 @@ if (cmd === 'build') {
   console.log(`  • llms.txt`);
   console.log(`  • sitemap.xml`);
   console.log(`  • robots.txt`);
-  console.log(`  • assets/style.css`);
+  console.log(`  • ${res.cssOut}`);
+  for (const c of res.copied || []) {
+    console.log(`  • ${c} (copied)`);
+  }
   process.exit(0);
 }
 

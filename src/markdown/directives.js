@@ -1,4 +1,4 @@
-import { escapeHtml } from '../utils/html.js';
+import { escapeAttr, escapeHtml, slugify } from '../utils/html.js';
 import { parseInline } from './inline.js';
 
 /**
@@ -7,6 +7,7 @@ import { parseInline } from './inline.js';
  * and returns an HTML string.
  */
 const DIRECTIVE_HANDLERS = new Map();
+let tabGroupCounter = 0;
 
 /**
  * Registers a custom `:::name` directive handler (or overrides a built-in one).
@@ -63,6 +64,47 @@ registerDirective('flow', ({ inner, baseDir, renderBlocks }) => {
   return `<div class="flow-grid">\n${stepsHtml}\n</div>`;
 });
 
+// Built-in: :::tabs (accessible tabbed interface split by ### Tab Title)
+registerDirective('tabs', ({ arg, inner, baseDir, renderBlocks }) => {
+  const tabs = splitByH3(inner);
+  if (tabs.length < 1) return '';
+  const groupId = ++tabGroupCounter;
+  const navLabel = escapeAttr((arg || '').trim() || 'Tabs');
+
+  const navItemsHtml = tabs
+    .map((tab, idx) => {
+      const slug = slugify(tab.title) || `tab-${idx + 1}`;
+      const tabId = `tab-${groupId}-${slug}`;
+      const panelId = `panel-${groupId}-${slug}`;
+      const isActive = idx === 0;
+      return `      <li class="tabs__item${isActive ? ' active' : ''}" role="presentation">
+        <button type="button" class="tabs__btn" role="tab" aria-selected="${isActive ? 'true' : 'false'}" aria-controls="${panelId}" id="${tabId}" onclick="selectTab(this)">${parseInline(tab.title)}</button>
+      </li>`;
+    })
+    .join('\n');
+
+  const panelsHtml = tabs
+    .map((tab, idx) => {
+      const slug = slugify(tab.title) || `tab-${idx + 1}`;
+      const tabId = `tab-${groupId}-${slug}`;
+      const panelId = `panel-${groupId}-${slug}`;
+      const hiddenAttr = idx === 0 ? '' : ' hidden';
+      return `  <div class="tabs__panel" id="${panelId}" role="tabpanel" aria-labelledby="${tabId}"${hiddenAttr}>
+${renderBlocks(tab.body, baseDir)}
+  </div>`;
+    })
+    .join('\n');
+
+  return `<div class="tabs">
+  <nav aria-label="${navLabel}">
+    <ul class="tabs__list" role="tablist">
+${navItemsHtml}
+    </ul>
+  </nav>
+${panelsHtml}
+</div>`;
+});
+
 // Built-in: :::cli (2-column CLI command list)
 registerDirective('cli', ({ inner, baseDir, renderBlocks }) => {
   return renderBlocks(inner, baseDir).replace(/<ul>/, '<ul class="cli-grid">');
@@ -82,8 +124,14 @@ registerDirective('cta', ({ inner }) => {
       }
       const linkMatch = line.match(/^[-*]?\s*\[([^\]]+)\]\(([^)]+)\)(?:\{([^}]+)\})?$/);
       if (linkMatch) {
-        const isPrimary = (linkMatch[3] || '').includes('primary');
-        const cls = isPrimary ? 'btn btn-primary' : 'btn';
+        const rawAttrs = linkMatch[3] || '';
+        const extraClasses = rawAttrs
+          .split(/\s+/)
+          .filter((t) => t.startsWith('.'))
+          .map((t) => t.slice(1))
+          .filter((c) => c && c !== 'btn' && c !== 'btn-primary');
+        const isPrimary = rawAttrs.includes('primary');
+        const cls = ['btn', ...(isPrimary ? ['btn-primary'] : []), ...extraClasses].join(' ');
         return `<a class="${cls}" href="${linkMatch[2]}">${parseInline(linkMatch[1])}</a>`;
       }
       return parseInline(line);

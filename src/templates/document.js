@@ -43,7 +43,21 @@ export function renderHtmlDocument({
     : `${name} — ${siteConfig.tagline || 'built for developers and AI agents'}`;
   const description = pageMeta.description || siteConfig.description || siteConfig.tagline || '';
   const url = siteConfig.url || `https://${name}.kr`;
-  const faviconEmoji = siteConfig.favicon || '⚡';
+  const faviconVal = siteConfig.favicon || '⚡';
+  const isFaviconUrl =
+    faviconVal.startsWith('/') ||
+    faviconVal.startsWith('http://') ||
+    faviconVal.startsWith('https://') ||
+    faviconVal.startsWith('data:') ||
+    /\.(svg|png|ico|webp)$/i.test(faviconVal);
+  const faviconHref = isFaviconUrl
+    ? faviconVal
+    : `data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>${faviconVal}</text></svg>`;
+  const faviconTypeAttr = /\.svg$/i.test(faviconVal)
+    ? ' type="image/svg+xml"'
+    : /\.png$/i.test(faviconVal)
+      ? ' type="image/png"'
+      : '';
   const headExtra = siteConfig.headExtra || '';
   const bodyEndExtra = siteConfig.bodyEndExtra || '';
   const cssHref = siteConfig.cssHref || 'assets/style.css';
@@ -65,7 +79,7 @@ export function renderHtmlDocument({
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@100;300;400;500;700&display=swap" />
   <link rel="stylesheet" href="${escapeAttr(cssHref)}" />
   ${headExtra}
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>${faviconEmoji}</text></svg>" />
+  <link rel="icon"${faviconTypeAttr} href="${escapeAttr(faviconHref)}" />
   <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
   <link rel="alternate" type="text/markdown" href="/llms.txt" title="LLM summary" />
   <link rel="help" type="text/plain" href="/llms.txt" title="Agent Overview (llms.txt)" />
@@ -78,7 +92,7 @@ ${JSON.stringify(jsonLd, null, 2)}
 
 <header class="nav">
   <div class="nav-inner">
-    <a href="index.html" class="wordmark">${escapeAttr(name)}</a>
+    <a href="/" class="wordmark">${escapeAttr(name)}</a>
     <nav>
       ${navLinks}
     </nav>

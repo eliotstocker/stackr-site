@@ -8,9 +8,7 @@ import { renderDirective } from './directives.js';
  * Renders block-level Markdown (fenced code, HTML includes, `:::directives`, headings,
  * blockquotes, tables, lists, and paragraphs) into HTML.
  */
-export function renderMarkdownBlocks(markdown, baseDir = process.cwd()) {
-  const htmlBlocks = [];
-
+export function renderMarkdownBlocks(markdown, baseDir = process.cwd(), htmlBlocks = []) {
   // 1. Protect `{{include:...}}` HTML snippets as atomic block placeholders
   const withProtectedIncludes = markdown.replace(/\{\{\s*include:([^\s}]+)\s*\}\}/g, (_, relPath) => {
     const full = path.resolve(baseDir, relPath.trim());
@@ -31,23 +29,26 @@ export function renderMarkdownBlocks(markdown, baseDir = process.cwd()) {
     return `\n\x00BLOCKCODE${idx}\x00\n`;
   });
 
-  // 3. Process `:::directive ... :::` blocks through the directive registry
-  const withDirectives = withoutCode.replace(
-    /^:::([a-zA-Z0-9_-]+)(?:[ \t]+([^\r\n]*))?\r?\n([\s\S]*?)^:::[ \t]*$/gm,
-    (_, type, arg, inner) => {
+  // 3. Process `:::directive ... :::` blocks from innermost to outermost so directives can nest
+  const renderNestedBlocks = (md, dir = baseDir) => renderMarkdownBlocks(md, dir, htmlBlocks);
+  const directiveRegex = /^:::([a-zA-Z0-9_-]+)(?:[ \t]+([^\r\n]*))?\r?\n((?:(?!^:::[a-zA-Z0-9_-])[\s\S])*?)^:::[ \t]*$/gm;
+  let withDirectives = withoutCode;
+  while (directiveRegex.test(withDirectives)) {
+    directiveRegex.lastIndex = 0;
+    withDirectives = withDirectives.replace(directiveRegex, (_, type, arg, inner) => {
       const rendered = renderDirective(
         type.trim(),
         (arg || '').trim(),
         inner.trim(),
         htmlBlocks,
         baseDir,
-        renderMarkdownBlocks
+        renderNestedBlocks
       );
       const idx = htmlBlocks.length;
       htmlBlocks.push(rendered);
       return `\n\x00BLOCKCODE${idx}\x00\n`;
-    }
-  );
+    });
+  }
 
   const lines = withDirectives.split(/\r?\n/);
   const html = [];

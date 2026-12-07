@@ -44,11 +44,31 @@ export function buildSite(srcDir, outDir, options = {}) {
   }
   fs.writeFileSync(cssOutFull, css, 'utf8');
 
-  // 2. Copy static assets if present and src !== out
+  // 2. Copy static assets/ and any explicit `copy` entries if src !== out
   const srcAssets = path.join(absSrc, 'assets');
   const destAssets = path.join(absOut, 'assets');
   if (fs.existsSync(srcAssets) && path.resolve(srcAssets) !== path.resolve(destAssets)) {
     copyDirRecursive(srcAssets, destAssets);
+  }
+
+  const copied = [];
+  if (Array.isArray(siteConfig.copy)) {
+    for (const item of siteConfig.copy) {
+      const fromRel = typeof item === 'string' ? item : item?.from;
+      const toRel = typeof item === 'string' ? item : item?.to || item?.from;
+      if (!fromRel || !toRel) continue;
+      const srcPath = path.resolve(absSrc, fromRel);
+      const destPath = path.resolve(absOut, toRel);
+      if (!fs.existsSync(srcPath) || srcPath === destPath) continue;
+      const stat = fs.statSync(srcPath);
+      if (stat.isDirectory()) {
+        copyDirRecursive(srcPath, destPath);
+      } else {
+        fs.mkdirSync(path.dirname(destPath), { recursive: true });
+        fs.copyFileSync(srcPath, destPath);
+      }
+      copied.push(toRel);
+    }
   }
 
   // 3. Discover and compile all top-level .md files (and optional pages/*.md)
@@ -117,6 +137,8 @@ export function buildSite(srcDir, outDir, options = {}) {
   return {
     outDir: absOut,
     pages: compiledPages.map((p) => `${p.slug}.html`),
+    cssOut: cssOutRel,
+    copied,
     theme: siteConfig.theme
   };
 }

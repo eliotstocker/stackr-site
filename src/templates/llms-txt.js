@@ -17,6 +17,7 @@ export function generateLlmsTxt(siteConfig, pages) {
   lines.push('');
 
   for (const page of pages) {
+    if (page.meta && page.meta.llms === 'false') continue;
     const cleaned = page.rawBody
       .replace(/^:::[a-zA-Z0-9_-]+(?:[ \t]+[^\r\n]*)?\r?\n/gm, '')
       .replace(/^:::[ \t]*$/gm, '')

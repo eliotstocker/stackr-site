@@ -129,5 +129,23 @@ function renderClipboardHelpers() {
       btn.innerText = 'Copied';
       setTimeout(() => btn.innerText = orig, 1600);
     });
+  }
+  function selectTab(btn) {
+    const root = btn.closest('.tabs');
+    if (!root) return;
+    const targetId = btn.getAttribute('aria-controls');
+    root.querySelectorAll(':scope > nav .tabs__item').forEach((item) => {
+      const b = item.querySelector('.tabs__btn');
+      const active = b === btn;
+      item.classList.toggle('active', active);
+      if (b) b.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    root.querySelectorAll(':scope > .tabs__panel').forEach((panel) => {
+      if (panel.id === targetId) {
+        panel.removeAttribute('hidden');
+      } else {
+        panel.setAttribute('hidden', '');
+      }
+    });
   }`;
 }
