@@ -1,23 +1,31 @@
+import { renderHighlighterScript } from './highlighter.js';
+
 /**
  * Generates the embedded client-side runtime script for *stac.kr pages:
- * - Click-to-copy install pills (`copyInstallPill`)
- * - Prompt box copy button (`copyPromptBox`)
+ * - Click-to-copy helpers (`copyInstallPill`, `copyPromptBox`, `copyCodeCard`)
+ * - Accessible tab strip controller (`selectTab`, `initTabs`)
+ * - Syntax highlighting engine (`renderHighlighterScript`), configurable via `siteConfig.highlight`
  * - Analogue ASCII logo glitch engine (`initAsciiGlitch`), configurable via `siteConfig.glitch`
  */
-export function renderClientRuntime(glitchConfig = {}) {
-  if (glitchConfig === false) {
-    return `<script>
-${renderClipboardHelpers()}
-</script>`;
+export function renderClientRuntime(glitchConfig = {}, highlightConfig = true) {
+  const parts = [
+    renderInteractiveHelpers(),
+    `  (${initTabs.toString()})();`
+  ];
+  if (highlightConfig !== false) {
+    parts.push(renderHighlighterScript());
   }
+  if (glitchConfig !== false) {
+    parts.push(renderAsciiGlitchScript(glitchConfig));
+  }
+  return `<script>\n${parts.join('\n')}\n</script>`;
+}
 
+function renderAsciiGlitchScript(glitchConfig = {}) {
   const minDelay = glitchConfig.minDelay ?? 6500;
   const maxDelaySpread = (glitchConfig.maxDelay ?? 14000) - minDelay;
 
-  return `<script>
-${renderClipboardHelpers()}
-
-  // Analogue ASCII Logo Glitch Engine (localized horizontal shear & char static)
+  return `  // Analogue ASCII Logo Glitch Engine (localized horizontal shear & char static)
   (function initAsciiGlitch() {
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const logo = document.querySelector('.ascii-logo');
@@ -104,11 +112,10 @@ ${renderClipboardHelpers()}
     setTimeout(() => triggerBurst(0.85), 900);
     scheduleLoop();
     logo.addEventListener('mouseenter', () => triggerBurst(1.15));
-  })();
-</script>`;
+  })();`;
 }
 
-function renderClipboardHelpers() {
+function renderInteractiveHelpers() {
   return `  function copyInstallPill(el, text) {
     navigator.clipboard.writeText(text).then(() => {
       if (!el.dataset.orig) el.dataset.orig = el.innerText;
@@ -130,22 +137,142 @@ function renderClipboardHelpers() {
       setTimeout(() => btn.innerText = orig, 1600);
     });
   }
-  function selectTab(btn) {
+  function copyCodeCard(btn) {
+    const card = btn.closest('.code-card');
+    const code = card ? card.querySelector('pre code') : null;
+    if (!code || !navigator.clipboard) return;
+    navigator.clipboard.writeText(code.textContent || '').then(() => {
+      if (!btn.dataset.orig) btn.dataset.orig = btn.textContent;
+      btn.textContent = 'Copied';
+      setTimeout(() => {
+        btn.textContent = btn.dataset.orig;
+      }, 1500);
+    });
+  }
+  function selectTab(btn, shouldFocus) {
+    if (!btn) return;
     const root = btn.closest('.tabs');
     if (!root) return;
     const targetId = btn.getAttribute('aria-controls');
-    root.querySelectorAll(':scope > nav .tabs__item').forEach((item) => {
-      const b = item.querySelector('.tabs__btn');
-      const active = b === btn;
-      item.classList.toggle('active', active);
-      if (b) b.setAttribute('aria-selected', active ? 'true' : 'false');
-    });
-    root.querySelectorAll(':scope > .tabs__panel').forEach((panel) => {
-      if (panel.id === targetId) {
-        panel.removeAttribute('hidden');
-      } else {
-        panel.setAttribute('hidden', '');
+    const alreadySelected = btn.getAttribute('aria-selected') === 'true';
+
+    if (!alreadySelected) {
+      root.querySelectorAll(':scope > nav .tabs__item').forEach((item) => {
+        const b = item.querySelector('.tabs__btn');
+        const active = b === btn;
+        item.classList.toggle('active', active);
+        if (b) {
+          b.setAttribute('aria-selected', active ? 'true' : 'false');
+          b.setAttribute('tabindex', active ? '0' : '-1');
+          b.toggleAttribute('focusgroupstart', active);
+        }
+      });
+      root.querySelectorAll(':scope > .tabs__panel').forEach((panel) => {
+        if (panel.id === targetId) {
+          panel.removeAttribute('hidden');
+          panel.setAttribute('tabindex', '0');
+        } else {
+          panel.hidden = 'until-found';
+          panel.removeAttribute('tabindex');
+        }
+      });
+    }
+
+    try {
+      btn.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
+    } catch (e) {
+      btn.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+
+    if (shouldFocus) {
+      btn.focus();
+    }
+  }`;
+}
+
+function initTabs() {
+  const roots = Array.from(document.querySelectorAll('.tabs'));
+  if (roots.length < 1) {
+    return;
+  }
+
+  roots.forEach((root) => {
+    const tablist = root.querySelector(':scope > nav .tabs__list');
+    const tabs = Array.from(root.querySelectorAll(':scope > nav [role="tab"]'));
+    const panels = Array.from(root.querySelectorAll(':scope > [role="tabpanel"]'));
+    if (!tablist || tabs.length < 1 || panels.length < 1) {
+      return;
+    }
+
+    tablist.addEventListener('focusin', (event) => {
+      const tab = event.target.closest('[role="tab"]');
+      if (tab) {
+        selectTab(tab, false);
       }
     });
-  }`;
+
+    if (!Object.hasOwn(HTMLElement.prototype, 'focusGroup')) {
+      tablist.addEventListener('keydown', (event) => {
+        const current = event.target.closest('[role="tab"]');
+        if (!current) return;
+        const idx = tabs.indexOf(current);
+        if (idx < 0) return;
+
+        let targetIdx = -1;
+        if (event.key === 'ArrowRight') {
+          targetIdx = (idx + 1) % tabs.length;
+        } else if (event.key === 'ArrowLeft') {
+          targetIdx = (idx - 1 + tabs.length) % tabs.length;
+        } else if (event.key === 'Home') {
+          targetIdx = 0;
+        } else if (event.key === 'End') {
+          targetIdx = tabs.length - 1;
+        }
+
+        if (targetIdx > -1) {
+          event.preventDefault();
+          selectTab(tabs[targetIdx], true);
+        }
+      });
+    }
+
+    root.addEventListener('beforematch', (event) => {
+      const panel = event.target.closest('[role="tabpanel"]');
+      if (!panel) return;
+      const tab = document.getElementById(panel.getAttribute('aria-labelledby'));
+      if (tab) {
+        selectTab(tab, false);
+      }
+    });
+
+    function syncHash(shouldScroll) {
+      const hashId = window.location.hash ? window.location.hash.slice(1) : '';
+      if (!hashId) return;
+      const targetPanel = panels.find((p) => p.id === hashId);
+      if (targetPanel) {
+        const targetTab = document.getElementById(targetPanel.getAttribute('aria-labelledby'));
+        selectTab(targetTab, false);
+        if (shouldScroll) {
+          root.scrollIntoView({ block: 'start' });
+        }
+      }
+    }
+    syncHash(false);
+    window.addEventListener('hashchange', syncHash.bind(null, true));
+
+    if (!CSS.supports('animation-timeline', 'scroll()') && 'IntersectionObserver' in window) {
+      const firstTab = tabs[0];
+      const lastTab = tabs[tabs.length - 1];
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach(({ target, intersectionRatio }) => {
+            tablist.classList.toggle(target === firstTab ? 'more-start' : 'more-end', intersectionRatio < 1);
+          });
+        },
+        { root: tablist, threshold: 1, rootMargin: '1px' }
+      );
+      observer.observe(firstTab);
+      observer.observe(lastTab);
+    }
+  });
 }

@@ -21,11 +21,16 @@ export function renderMarkdownBlocks(markdown, baseDir = process.cwd(), htmlBloc
     return `\n\x00BLOCKCODE${idx}\x00\n`;
   });
 
-  // 2. Protect fenced code blocks
-  const withoutCode = withProtectedIncludes.replace(/```([a-zA-Z0-9_-]*)\r?\n([\s\S]*?)```/g, (_, lang, code) => {
+  // 2. Protect fenced code blocks (with optional title="...", title='...', or bare title)
+  const withoutCode = withProtectedIncludes.replace(/```([a-zA-Z0-9_-]*)(?:[ \t]+([^\r\n]+))?\r?\n([\s\S]*?)```/g, (_, lang, rawTitle, code) => {
     const idx = htmlBlocks.length;
     const cls = lang ? ` class="language-${lang}"` : '';
-    htmlBlocks.push(`<pre><code${cls}>${escapeHtml(code.replace(/\r?\n$/, ''))}</code></pre>`);
+    const preHtml = `<pre><code${cls}>${escapeHtml(code.replace(/\r?\n$/, ''))}</code></pre>`;
+    const title = parseCodeTitle(rawTitle);
+    const blockHtml = title
+      ? `<div class="code-card">\n  <div class="code-card__header">\n    <span class="code-card__title">${escapeHtml(title)}</span>\n    <button type="button" class="code-card__copy" onclick="copyCodeCard(this)">Copy</button>\n  </div>\n  ${preHtml}\n</div>`
+      : preHtml;
+    htmlBlocks.push(blockHtml);
     return `\n\x00BLOCKCODE${idx}\x00\n`;
   });
 
@@ -71,7 +76,7 @@ export function renderMarkdownBlocks(markdown, baseDir = process.cwd(), htmlBloc
     }
 
     // Raw HTML block pass-through
-    if (/^\s*<\/?(div|section|header|footer|pre|table|figure|video|script|style|iframe|hr|ul|ol|p|h[1-6]|!--)/i.test(line)) {
+    if (/^\s*<\/?(div|section|aside|header|footer|pre|table|figure|video|script|style|iframe|hr|ul|ol|p|h[1-6]|!--)/i.test(line)) {
       html.push(line);
       i++;
       continue;
@@ -149,7 +154,7 @@ export function renderMarkdownBlocks(markdown, baseDir = process.cwd(), htmlBloc
     while (
       i < lines.length &&
       lines[i].trim() &&
-      !/^(#{1,4}\s|[-*]\s|\d+\.\s|>\s|---|\x00BLOCKCODE|\s*<\/?(?:div|section|pre|table|script|hr|ul|ol|p|h[1-6]))/i.test(lines[i])
+      !/^(#{1,4}\s|[-*]\s|\d+\.\s|>\s|---|\x00BLOCKCODE|\s*<\/?(?:div|section|aside|pre|table|script|hr|ul|ol|p|h[1-6]))/i.test(lines[i])
     ) {
       pLines.push(lines[i].trim());
       i++;
@@ -165,6 +170,17 @@ export function renderMarkdownBlocks(markdown, baseDir = process.cwd(), htmlBloc
   return html
     .join('\n')
     .replace(/\x00BLOCKCODE(\d+)\x00/g, (_, idx) => htmlBlocks[Number(idx)]);
+}
+
+function parseCodeTitle(rawTitle) {
+  if (!rawTitle) return '';
+  const trimmed = rawTitle.trim();
+  if (!trimmed) return '';
+  const attrMatch = /^title=(?:"([^"]*)"|'([^']*)')$/i.exec(trimmed);
+  if (attrMatch) return (attrMatch[1] ?? attrMatch[2] ?? '').trim();
+  const quotedMatch = /^"([^"]*)"$|^'([^']*)'$/.exec(trimmed);
+  if (quotedMatch) return (quotedMatch[1] ?? quotedMatch[2] ?? '').trim();
+  return trimmed;
 }
 
 function splitTableRow(line) {

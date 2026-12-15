@@ -64,32 +64,37 @@ registerDirective('flow', ({ inner, baseDir, renderBlocks }) => {
   return `<div class="flow-grid">\n${stepsHtml}\n</div>`;
 });
 
-// Built-in: :::tabs (accessible tabbed interface split by ### Tab Title)
+// Built-in: :::tabs (accessible tabbed interface split by ### Tab Title {#optional-id})
 registerDirective('tabs', ({ arg, inner, baseDir, renderBlocks }) => {
   const tabs = splitByH3(inner);
   if (tabs.length < 1) return '';
   const groupId = ++tabGroupCounter;
   const navLabel = escapeAttr((arg || '').trim() || 'Tabs');
 
-  const navItemsHtml = tabs
+  const resolvedTabs = tabs.map((tab, idx) => {
+    const idMatch = tab.title.match(/^(.*?)\s*\{#([a-zA-Z0-9_-]+)\}\s*$/);
+    const rawTitle = idMatch ? idMatch[1].trim() : tab.title;
+    const customId = idMatch ? idMatch[2] : '';
+    const slug = slugify(rawTitle) || `tab-${idx + 1}`;
+    const panelId = customId || `panel-${groupId}-${slug}`;
+    const tabId = customId ? `tab-${customId}` : `tab-${groupId}-${slug}`;
+    return { ...tab, rawTitle, tabId, panelId };
+  });
+
+  const navItemsHtml = resolvedTabs
     .map((tab, idx) => {
-      const slug = slugify(tab.title) || `tab-${idx + 1}`;
-      const tabId = `tab-${groupId}-${slug}`;
-      const panelId = `panel-${groupId}-${slug}`;
       const isActive = idx === 0;
+      const focusAttrs = isActive ? ' tabindex="0" focusgroupstart' : ' tabindex="-1"';
       return `      <li class="tabs__item${isActive ? ' active' : ''}" role="presentation">
-        <button type="button" class="tabs__btn" role="tab" aria-selected="${isActive ? 'true' : 'false'}" aria-controls="${panelId}" id="${tabId}" onclick="selectTab(this)">${parseInline(tab.title)}</button>
+        <button type="button" class="tabs__btn" role="tab" aria-selected="${isActive ? 'true' : 'false'}" aria-controls="${tab.panelId}" id="${tab.tabId}"${focusAttrs} onclick="selectTab(this)">${parseInline(tab.rawTitle)}</button>
       </li>`;
     })
     .join('\n');
 
-  const panelsHtml = tabs
+  const panelsHtml = resolvedTabs
     .map((tab, idx) => {
-      const slug = slugify(tab.title) || `tab-${idx + 1}`;
-      const tabId = `tab-${groupId}-${slug}`;
-      const panelId = `panel-${groupId}-${slug}`;
-      const hiddenAttr = idx === 0 ? '' : ' hidden';
-      return `  <div class="tabs__panel" id="${panelId}" role="tabpanel" aria-labelledby="${tabId}"${hiddenAttr}>
+      const stateAttrs = idx === 0 ? ' tabindex="0"' : ' hidden="until-found"';
+      return `  <div class="tabs__panel" id="${tab.panelId}" role="tabpanel" aria-labelledby="${tab.tabId}"${stateAttrs}>
 ${renderBlocks(tab.body, baseDir)}
   </div>`;
     })
@@ -97,12 +102,27 @@ ${renderBlocks(tab.body, baseDir)}
 
   return `<div class="tabs">
   <nav aria-label="${navLabel}">
-    <ul class="tabs__list" role="tablist">
+    <ul class="tabs__list" role="tablist" focusgroup="tablist nomemory">
 ${navItemsHtml}
     </ul>
   </nav>
 ${panelsHtml}
 </div>`;
+});
+
+// Built-in: :::columns [N] (multi-column responsive grid, defaults to 2)
+registerDirective('columns', ({ arg, inner, baseDir, renderBlocks }) => {
+  const parsed = Number.parseInt((arg || '').trim(), 10);
+  const cols = Number.isFinite(parsed) && parsed >= 1 && parsed <= 4 ? parsed : 2;
+  const styleAttr = cols !== 2 ? ` style="--cols: ${cols}"` : '';
+  return `<div class="columns-grid"${styleAttr}>\n${renderBlocks(inner, baseDir)}\n</div>`;
+});
+
+// Built-in: :::callout [Title] (accent-bordered contextual note box)
+registerDirective('callout', ({ arg, inner, baseDir, renderBlocks }) => {
+  const title = (arg || '').trim();
+  const titleHtml = title ? `  <div class="callout__title">${parseInline(title)}</div>\n` : '';
+  return `<aside class="callout">\n${titleHtml}${renderBlocks(inner, baseDir)}\n</aside>`;
 });
 
 // Built-in: :::cli (2-column CLI command list)

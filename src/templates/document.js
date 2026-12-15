@@ -65,7 +65,7 @@ export function renderHtmlDocument({
   const jsonLd = buildJsonLd(siteConfig, name, description, url);
   const navLinks = renderNavLinks(siteConfig.nav || []);
   const footerHtml = renderFooter(siteConfig);
-  const runtimeScripts = renderClientRuntime(siteConfig.glitch);
+  const runtimeScripts = renderClientRuntime(siteConfig.glitch, siteConfig.highlight);
 
   return `<!DOCTYPE html>
 <html lang="en">

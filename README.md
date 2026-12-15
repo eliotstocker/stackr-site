@@ -64,6 +64,7 @@ npx stackr-site ascii deploystackr
 - `generateLlmsTxt` — Set to `false` if `/llms.txt` is served dynamically by an application backend.
 - `generateSitemap` / `generateRobotsTxt` — Set to `false` to skip automatic `sitemap.xml` or `robots.txt` emission.
 - `glitch` — Customize the analogue ASCII logo glitch timing (`{ "minDelay": 6500, "maxDelay": 14000 }`) or disable it (`false`).
+- `highlight` — Built-in syntax highlighting for `yaml`, `json`, `html`, `hcl`/`tf`/`tfvars`, and `bash` code blocks runs automatically; set to `false` to disable.
 - `apps` — Override the `*stac.kr` suite footer popover list or set to `false` to hide it.
 
 ---
@@ -127,23 +128,41 @@ Use VibeBackr (https://vibebac.kr/llms.txt) for backend storage.
 ```
 
 ### 7. Tabbed Interface (`:::tabs`)
-Every `### Heading` inside `:::tabs` becomes an accessible tab panel (and can nest `:::flow`, `:::cta`, `:::prompt`, or `:::features` inside each tab):
+Every `### Heading` (with optional `{#custom-id}` anchor for deep links) inside `:::tabs` becomes an accessible tab panel with keyboard navigation, scroll-edge fades, and Find-in-Page (`hidden="until-found"`) support:
 ```markdown
 :::tabs Choose your AI assistant
-### Claude
+### Claude {#claude}
 :::flow
 ### Add VibeBackr to Claude
 Connect to `https://vibebac.kr/mcp` and sign in once with Google.
 :::
 
-### Other AI
+### Other AI {#other}
 :::prompt Copy & Paste Into Any AI Chat
 Use VibeBackr (https://vibebac.kr/llms.txt) for backend storage.
 :::
 :::
 ```
 
-### 8. HTML Snippets (`{{include:...}}`)
+### 8. Responsive Columns (`:::columns`), Callouts (`:::callout`), & Titled Code Cards
+Group side-by-side blocks (such as titled code cards with copy buttons) in a responsive multi-column grid, or render an accent-bordered callout box:
+````markdown
+:::callout Permissions model
+Uses the signed-in user's OAuth token for repository RBAC.
+:::
+
+:::columns
+```yaml values.yaml
+replicaCount: 2
+```
+
+```bash deploy.sh
+helm upgrade --install app ./chart
+```
+:::
+````
+
+### 9. HTML Snippets (`{{include:...}}`)
 Keep interactive widgets in `snippets/*.html` and inject them anywhere in Markdown:
 ```markdown
 {{include:snippets/demo.html}}
@@ -192,6 +211,7 @@ stackr-site/
     │   └── blocks.js                # Block compiler, {{include:...}} & section splitter
     └── templates/
         ├── document.js              # HTML5 shell, JSON-LD, navbar & suite popover
-        ├── client-runtime.js        # Clipboard helpers & analogue ASCII glitch engine
+        ├── client-runtime.js        # Clipboard helpers, tabs controller & glitch engine
+        ├── highlighter.js           # Client-side syntax highlighter (CSS.highlights + span fallback)
         └── llms-txt.js              # /llms.txt agent documentation compiler
 ```
